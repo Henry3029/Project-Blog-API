@@ -12,5 +12,7 @@
   },
   "scripts": {
     "postinstall": "prisma skills sync || exit 0"
+    "start": "app.js"
   }
+  "type": "model",
 }
