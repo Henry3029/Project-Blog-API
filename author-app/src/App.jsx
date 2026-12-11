@@ -1,122 +1,126 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import LoginForm from "./components/LoginForm";
+import {
+  clearToken,
+  createPost,
+  fetchAuthorPosts,
+  getToken,
+} from "./api";
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(getToken()));
+  const [posts, setPosts] = useState([]);
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [published, setPublished] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
+
+  async function loadPosts() {
+    try {
+      const data = await fetchAuthorPosts();
+      setPosts(data.posts || []);
+    } catch (err) {
+      if (err.message.toLowerCase().includes("token")) {
+        clearToken();
+        setIsAuthenticated(false);
+      } else {
+        setStatusMsg(err.message);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadPosts();
+    }
+  }, [isAuthenticated]);
+
+  async function handleCreatePost(e) {
+    e.preventDefault();
+    setStatusMsg("");
+
+    try {
+      await createPost({ title, content, published });
+      setTitle("");
+      setContent("");
+      setPublished(false);
+      setStatusMsg("Post saved.");
+      await loadPosts();
+    } catch (err) {
+      setStatusMsg(err.message);
+    }
+  }
+
+  function handleLogout() {
+    clearToken();
+    setIsAuthenticated(false);
+    setPosts([]);
+  }
+
+  if (!isAuthenticated) {
+    return <LoginForm onLoginSuccess={() => setIsAuthenticated(true)} />;
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <main>
+      <header>
+        <h1>Blog Author Studio</h1>
+        <button type="button" onClick={handleLogout}>
+          Log Out
         </button>
+      </header>
+
+      <section>
+        <h2>New Post</h2>
+        {statusMsg && <p>{statusMsg}</p>}
+        <form onSubmit={handleCreatePost}>
+          <div>
+            <label htmlFor="post-title">Title</label>
+            <input
+              id="post-title"
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="post-content">Content</label>
+            <textarea
+              id="post-content"
+              rows={6}
+              required
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+            />
+          </div>
+
+          <label>
+            <input
+              type="checkbox"
+              checked={published}
+              onChange={(e) => setPublished(e.target.checked)}
+            />
+            Publish immediately
+          </label>
+
+          <div>
+            <button type="submit">Save Post</button>
+          </div>
+        </form>
       </section>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
+      <section>
+        <h2>Posts & Drafts ({posts.length})</h2>
+        <ul>
+          {posts.map((post) => (
+            <li key={post.id}>
+              <strong>{post.title}</strong> — {post.published ? "Published" : "Draft"}
             </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
+          ))}
+        </ul>
       </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    </main>
+  );
 }
-
-export default App
